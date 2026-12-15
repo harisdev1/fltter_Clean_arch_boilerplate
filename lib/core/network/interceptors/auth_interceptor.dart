@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import '../../error/exceptions.dart';
 import '../../storage/secure_storage.dart';
 import '../../utils/app_logger.dart';
+import '../request_metadata.dart';
 
 class AuthInterceptor extends Interceptor {
   AuthInterceptor(this._storage, this._logger);
@@ -15,7 +16,7 @@ class AuthInterceptor extends Interceptor {
     RequestInterceptorHandler handler,
   ) async {
     try {
-      if (options.extra['public'] != true) {
+      if (!RequestMetadata.isPublic(options)) {
         final token = await _storage.readToken();
         if (token != null) options.headers['Authorization'] = 'Bearer $token';
       }
@@ -33,7 +34,7 @@ class AuthInterceptor extends Interceptor {
     ErrorInterceptorHandler handler,
   ) async {
     if (err.response?.statusCode == 401 &&
-        err.requestOptions.extra['public'] != true) {
+        !RequestMetadata.isPublic(err.requestOptions)) {
       try {
         final token = await _storage.readToken();
         if (token != null &&

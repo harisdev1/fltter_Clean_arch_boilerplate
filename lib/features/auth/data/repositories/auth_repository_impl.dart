@@ -8,7 +8,8 @@ import '../../domain/entities/auth_challenge.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../datasources/auth_local_data_source.dart';
 import '../datasources/auth_remote_data_source.dart';
-import '../models/auth_challenge_dto.dart';
+import '../models/request_code_request_dto.dart';
+import '../models/verify_code_request_dto.dart';
 
 @LazySingleton(as: AuthRepository)
 class AuthRepositoryImpl implements AuthRepository {
@@ -18,19 +19,25 @@ class AuthRepositoryImpl implements AuthRepository {
   final AppConfig _config;
 
   @override
-  Future<Either<Failure, AuthChallenge>> requestCode(String email) =>
-      _attempt(() async => (await _remote.requestCode(email)).toEntity());
+  Future<Either<Failure, AuthChallenge>> requestCode(String email) => _attempt(
+    () async =>
+        (await _remote.requestCode(RequestCodeRequestDto(email: email)))
+            .toEntity(),
+  );
 
   @override
   Future<Either<Failure, Unit>> verifyCode(
     AuthChallenge challenge,
     String code,
   ) => _attempt(() async {
-    final token = await _remote.verifyCode(
-      AuthChallengeDto(challenge.id, challenge.email),
-      code,
+    final session = await _remote.verifyCode(
+      VerifyCodeRequestDto(
+        challengeId: challenge.id,
+        email: challenge.email,
+        code: code,
+      ),
     );
-    await _local.writeToken(token);
+    await _local.writeToken(session.accessToken);
     return unit;
   });
 

@@ -9,8 +9,7 @@ class ErrorInterceptor extends Interceptor {
       DioException(error: final DataException exception) => exception,
       DioException(response: Response(statusCode: 401)) =>
         const UnauthorizedException(),
-      DioException(response: Response(statusCode: 422)) =>
-        const InvalidCodeException(),
+      DioException(error: FormatException()) => const ServerException(),
       DioException(
         type: DioExceptionType.connectionError ||
             DioExceptionType.connectionTimeout ||

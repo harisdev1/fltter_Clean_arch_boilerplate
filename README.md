@@ -37,7 +37,9 @@ To regenerate the launcher icons after changing the source PNGs, run `dart run f
 
 ## Architecture
 
+Read [Auth from sign-in screen to API](docs/auth-feature-guide.md) for the complete feature walkthrough, Angular equivalents, API contracts, and a guide to adding an endpoint. [AGENTS.md](AGENTS.md) documents the repo conventions.
+
 - `lib/features/auth` contains login, OTP verification, and session management. `lib/features/tasks` owns the local task list. Each feature has its own data, domain, and presentation layers.
 - Data sources normalize infrastructure errors into typed exceptions. Repositories convert those exceptions to `Either<Failure, T>`. Plain Dart entities and one-operation use cases sit in domain. Cubits expose sealed states that screens render with exhaustive switches.
-- GetIt and Injectable wire dependencies. GoRouter owns protected routes, redirects, and route parameters. Dio interceptors handle authentication, exception normalization, and device headers. Debug logging and Alice are available in staging. To opt a safe public request into Alice inspection, explicitly set its `public` and `inspect` extras to `true`. Shared preferences store task data and secure storage holds the session token.
+- GetIt and Injectable wire dependencies. GoRouter owns protected routes, redirects, and route parameters. Dio interceptors handle authentication, exception normalization, and device headers. Debug logging and Alice are available in staging. To opt a safe public request into staging HTTP diagnostics, use `DioClient.request` with `requiresAuth: false` and `inspect: true`. Shared preferences store task data and secure storage holds the session token.
 - `lib/core` contains the cross-feature configuration, theme, and shared widgets. Add a feature by creating its entity, repository contract, and use cases in domain, a repository and data sources in data, and Cubits, screens, and feature widgets in presentation. Register the use cases in the DI module, add any new route, and regenerate. Start with a Cubit. Use Bloc when a flow needs event transformers or richer event orchestration.

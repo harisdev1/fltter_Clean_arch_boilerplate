@@ -1,48 +1,61 @@
-# Taskline repository guide
+# Taskline contributor guide
 
-## Clean Architecture
+Start with [Auth from sign-in screen to API](docs/auth-feature-guide.md) when adding a feature or onboarding from Angular. It includes the Angular equivalents, endpoint payloads, step-by-step traces, and a worked example of adding a new endpoint. Use `lib/features/tasks` as the example for local persistence and CRUD.
 
-- Organize product code by feature under `lib/features/<feature>/`. Use `auth` as the reference for remote authentication, secure session storage, and routing. Use `tasks` as the reference for local persistence and CRUD.
-- Keep each feature split into `domain`, `data`, and `presentation`. Both data and presentation depend on domain. Domain stays pure Dart and has no Flutter, Dio, storage, or DI framework imports.
-- Put entities, repository contracts, and one-operation use cases in `domain/entities`, `domain/repositories`, and `domain/usecases`. Keep entities immutable and use Equatable for value equality.
-- Put local and remote data sources in `data/datasources`, transport and persistence DTOs in `data/models`, and repository implementations in `data/repositories`. Convert between DTOs and entities at the data boundary.
-- Put Cubits or Blocs, screens, and feature widgets in `presentation/cubit` or `presentation/bloc`, `presentation/pages`, and `presentation/widgets`. Screens call a Cubit or Bloc. Use cases and repository contracts keep transport and storage details out of presentation.
-- Put reusable infrastructure, app-wide widgets, strings, and theme tokens in `lib/core`. A feature's data and presentation internals belong to that feature.
+## Architecture and dependencies
 
-## File and type names
+- Organize product code under `lib/features/<feature>/{domain,data,presentation}`. Data and presentation depend on domain. Domain stays pure Dart and uses immutable Equatable entities, repository contracts, and one operation per use case.
+- A page calls a Cubit or Bloc. The Cubit calls use cases through the domain boundary. Repositories orchestrate data sources and convert data exceptions to typed failures. The shared Dio client owns HTTP execution and interceptors. Remote datasources choose the HTTP method, endpoint, request serialization, and response decoder.
+- Keep DTOs in data. Parse and validate payloads at the boundary, then put only business values in domain entities. The repository controls when conversion happens. Keep raw JSON, Dio types, and secure storage tokens outside domain and presentation.
+- Keep shared clients, interceptors, storage wrappers, themes, widgets, routing, and DI in `lib/core`. Keep feature-specific paths, DTOs, datasources, and widgets in their feature.
+- Use the remote data source as the feature's HTTP boundary. Auth also uses it to select the API or the offline demo.
 
-Use `lower_snake_case` for Dart files and folders, `UpperCamelCase` for types, and `lowerCamelCase` for Dart members. Prefer one public responsibility per source file.
+## Naming
 
-| Responsibility | File example | Type example |
+Use `lower_snake_case` for files and folders, `UpperCamelCase` for types, and `lowerCamelCase` for members. Keep one public responsibility per source file.
+
+| Role | Location relative to the feature | Example |
 | --- | --- | --- |
-| Entity | `task.dart` | `Task` |
-| DTO | `task_dto.dart` | `TaskDto` |
-| Repository contract | `task_repository.dart` | `TaskRepository` |
-| Repository implementation | `task_repository_impl.dart` | `TaskRepositoryImpl` |
-| Data source | `auth_remote_data_source.dart` | `AuthRemoteDataSource` |
-| Use case | `request_code.dart` | `RequestCode` |
-| Cubit and state | `auth_cubit.dart`, `auth_state.dart` | `AuthCubit`, `AuthState` |
-| Bloc, event, and state | `<flow>_bloc.dart`, `<flow>_event.dart`, `<flow>_state.dart` | `<Flow>Bloc`, `<Flow>Event`, `<Flow>State` |
-| Page | `task_editor_page.dart` | `TaskEditorPage` |
-| Feature widget | `task_row.dart` | `TaskRow` |
-| Test | `<subject>_test.dart` | Group by behavior |
+| Entity | `domain/entities/` | `auth_challenge.dart` → `AuthChallenge` |
+| Repository contract | `domain/repositories/` | `auth_repository.dart` → `AuthRepository` |
+| Use case | `domain/usecases/` | `verify_code.dart` → `VerifyCode` |
+| Request DTO | `data/models/` | `verify_code_request_dto.dart` → `VerifyCodeRequestDto` |
+| Response DTO | `data/models/` | `auth_session_dto.dart` → `AuthSessionDto` |
+| Local or remote data source | `data/datasources/` | `auth_local_data_source.dart` → `AuthLocalDataSource` |
+| Repository implementation | `data/repositories/` | `auth_repository_impl.dart` → `AuthRepositoryImpl` |
+| Cubit and sealed state | `presentation/cubit/` | `auth_cubit.dart`, `auth_state.dart` |
+| Bloc, event, and state | `presentation/bloc/` | `<flow>_bloc.dart`, `<flow>_event.dart`, `<flow>_state.dart` |
+| Page and feature widget | `presentation/pages/`, `presentation/widgets/` | `otp_page.dart`, `auth_layout.dart` |
 
-Keep a Cubit's sealed state subclasses together in its state file. Use a `part` file when subclasses and the Cubit share library-private details. Follow the existing feature's naming for widgets and routes.
+Mirror the feature under `test/features/` for focused tests and name tests `<subject>_test.dart`. Use `part` for a Cubit or Bloc's state and event files when they share library-private details.
 
-## State, errors, and wiring
+## Follow the closest case
 
-- Start with Cubit. Use Bloc for flows that need event transformers or complex event coordination, and leave a short comment explaining the choice.
-- Use sealed Dart 3 states with Equatable properties and exhaustive UI switches. Put side effects such as navigation and snack bars in listeners. Keep business logic out of widgets. Use local widget state for inputs and other transient UI concerns.
-- Handle concurrent actions deliberately and check `isClosed` before emitting after an async gap. Keep persisted state and displayed state consistent when an operation fails.
-- Normalize Dio and storage errors into the exceptions in `lib/core/error/exceptions.dart` at the infrastructure or data-source boundary. Convert exceptions to the sealed, user-facing failures in `lib/core/error/failures.dart` only in repository implementations. Return fpdart `Either<Failure, T>` through repository contracts and use cases.
-- Wire feature implementations and presentation factories with GetIt and Injectable. Register plain Dart use cases in `lib/core/di/use_case_module.dart`. Build Cubits and Blocs as factories and give their providers ownership of their lifecycle.
-- Add routes and name/path constants in `lib/core/router/`. Validate typed route extras and preserve the auth redirects and shared navigator key.
-- Use the shared Dio client and storage wrappers. Store tokens with secure storage and ordinary preferences with shared preferences. Keep Alice and HTTP logging scoped to staging debug, and exclude credentials from logs.
-- Use shared UI widgets, theme tokens, and the established ScreenUtil sizing patterns. Put user-facing strings in `AppStrings` and keep feature-specific widget composition in the feature.
+### Add an HTTP operation
 
-## Local checks and flavors
+1. Check the method, path, auth requirements, request body, success payload, and error statuses.
+2. Define the domain operation and result first. Add request and response DTOs and validate types and required fields explicitly. Use `AuthRemoteDataSource` as the endpoint example.
+3. Reuse the shared `DioClient` and its interceptors. A datasource can pass `mapStatusError` to classify a status that is meaningful only for one endpoint. Auth verification owns its interpretation of HTTP 422.
+4. In the repository, map the DTO to an entity and convert exceptions to `Either<Failure, T>`. Keep expected failures explicit and use stable app-facing copy.
+5. Test request shape, decoding, and relevant error statuses with a stub HTTP adapter. Verify the normal screen flow when behavior changes.
 
-Use the Flutter and Dart versions in `README.md`. Set up both local env files from `.env.example`. Commit only the example template and keep real environment values, generated Envied files, and signing credentials out of Git. Regenerate Injectable and Envied outputs from source after changes to DI or environment declarations.
+### Add a screen or change a flow
+
+- Start with Cubit. Choose Bloc when you need event transformers or multi-event orchestration, and leave a brief code comment explaining the choice.
+- Use sealed Dart states with Equatable props and exhaustive state rendering. Put business rules in use cases and handle screen side effects through listeners or established router redirects.
+- Guard duplicate submissions while async work is in flight. Check `isClosed` before async emissions. Keep valid data and user input available after failed writes or requests.
+- Provide Cubits and Blocs through their widget scope. Keep async loading, success, empty states, and recoverable failures reachable. Use shared widgets, theme tokens, ScreenUtil patterns, and `AppStrings`.
+- Define route paths and names in `lib/core/router/routes.dart`, register them in `app_router.dart`, and preserve typed extras, auth redirects, and the root navigator key.
+
+### Add or change persistence
+
+- Use `LocalStorage` for non-sensitive preferences and `SecureStorage` for credentials. Wrap storage calls in a local data source and translate storage exceptions at the repository boundary.
+- Keep reads compatible with stored formats already in use. When changing a write path, verify its failure behavior and the state shown after a restart. Use `tasks` as the example.
+- Keep tokens, OTPs, and private request payloads out of logs and HTTP inspection. Use the existing staging debug gates.
+
+## DI, generation, and verification
+
+Register implementation bindings and presentation factories with Injectable. Keep plain Dart use-case constructors in `lib/core/di/use_case_module.dart`. Regenerate after changing DI or Envied declarations. Keep real `.env.*` files, generated Envied outputs, and signing credentials out of Git. Use `.env.example` to create both local flavor configs.
 
 ```sh
 flutter pub get
@@ -52,11 +65,4 @@ flutter analyze
 flutter test
 ```
 
-Use the matching entry point for each flavor.
-
-```sh
-flutter run --flavor staging -t lib/main_staging.dart
-flutter run --flavor prod -t lib/main_prod.dart
-```
-
-If running on a specific Android device, pass `-d <device-id>`. See `README.md` for Android and iOS build, launcher icon, and signing commands. Verify a changed feature through its normal entry point and update existing tests when its behavior changes.
+Use `flutter run --flavor staging -t lib/main_staging.dart` for staging or `flutter run --flavor prod -t lib/main_prod.dart` for production. Pass `-d <device-id>` when targeting a specific device. See [README](README.md) for the SDK version, platform build commands, signing setup, and launcher icons.

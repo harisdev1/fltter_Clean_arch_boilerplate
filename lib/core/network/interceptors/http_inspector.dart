@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:injectable/injectable.dart';
 
 import '../../router/navigation_key.dart';
+import '../request_metadata.dart';
 
 @Environment('staging')
 @lazySingleton
@@ -22,21 +23,21 @@ class HttpInspector {
     dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) {
-          if (_canInspect(options)) {
+          if (RequestMetadata.canInspect(options)) {
             _adapter.onRequest(options, handler);
           } else {
             handler.next(options);
           }
         },
         onResponse: (response, handler) {
-          if (_canInspect(response.requestOptions)) {
+          if (RequestMetadata.canInspect(response.requestOptions)) {
             _adapter.onResponse(response, handler);
           } else {
             handler.next(response);
           }
         },
         onError: (error, handler) {
-          if (_canInspect(error.requestOptions)) {
+          if (RequestMetadata.canInspect(error.requestOptions)) {
             _adapter.onError(error, handler);
           } else {
             handler.next(error);
@@ -45,17 +46,6 @@ class HttpInspector {
       ),
     );
   }
-
-  bool _canInspect(RequestOptions options) =>
-      options.extra['inspect'] == true &&
-      options.extra['public'] == true &&
-      !options.headers.keys.any(
-        (name) => const {
-          'x-api-key',
-          'authorization',
-          'cookie',
-        }.contains(name.toLowerCase()),
-      );
 
   void show() => _alice.showInspector();
 }

@@ -31,6 +31,8 @@ import 'package:flutter_clean_arch_boilerplate/features/auth/data/datasources/au
     as _i31;
 import 'package:flutter_clean_arch_boilerplate/features/auth/data/datasources/auth_remote_data_source.dart'
     as _i766;
+import 'package:flutter_clean_arch_boilerplate/features/auth/data/datasources/demo_auth_data_source.dart'
+    as _i781;
 import 'package:flutter_clean_arch_boilerplate/features/auth/data/repositories/auth_repository_impl.dart'
     as _i133;
 import 'package:flutter_clean_arch_boilerplate/features/auth/domain/repositories/auth_repository.dart'
@@ -79,6 +81,9 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i558.FlutterSecureStorage>(
       () => platformModule.secureStorage,
     );
+    gh.lazySingleton<_i781.DemoAuthDataSource>(
+      () => _i781.DemoAuthDataSource(),
+    );
     gh.lazySingleton<_i432.HttpInspector>(
       () => _i432.HttpInspector(),
       registerFor: {_staging},
@@ -114,10 +119,12 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i1018.AppLogger>(),
         gh<_i1053.DeviceDetails>(),
       ),
+      dispose: (i) => i.close(),
     );
     gh.lazySingleton<_i766.AuthRemoteDataSource>(
       () => _i766.AuthRemoteDataSource(
         gh<_i1042.DioClient>(),
+        gh<_i781.DemoAuthDataSource>(),
         gh<_i794.AppConfig>(),
       ),
     );
