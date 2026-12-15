@@ -1,6 +1,7 @@
 import 'package:fpdart/fpdart.dart' hide Task;
 import 'package:injectable/injectable.dart';
 
+import '../../../../core/error/exception_to_failure_mapper.dart';
 import '../../../../core/error/exceptions.dart';
 import '../../../../core/error/failures.dart';
 import '../../domain/entities/task.dart';
@@ -11,25 +12,28 @@ import '../models/task_dto.dart';
 @LazySingleton(as: TaskRepository)
 class TaskRepositoryImpl implements TaskRepository {
   TaskRepositoryImpl(this._local);
+
   final TaskLocalDataSource _local;
 
   @override
-  Future<Either<Failure, List<Task>>> load() => _attempt(
-    () async =>
-        List.unmodifiable((await _local.load()).map((task) => task.toEntity())),
-  );
+  Future<Either<Failure, List<Task>>> load() async {
+    try {
+      final models = await _local.load();
+      final tasks = models.map((model) => model.toEntity());
+      return Right(List.unmodifiable(tasks));
+    } on DataException catch (error) {
+      return Left(ExceptionToFailureMapper.map(error));
+    }
+  }
 
   @override
-  Future<Either<Failure, Unit>> save(List<Task> tasks) => _attempt(() async {
-    await _local.save(tasks.map(TaskDto.fromEntity).toList());
-    return unit;
-  });
-
-  Future<Either<Failure, T>> _attempt<T>(Future<T> Function() call) =>
-      TaskEither<Failure, T>.tryCatch(
-        call,
-        (error, _) => error is CacheException
-            ? const CacheFailure()
-            : const UnexpectedFailure(),
-      ).run();
+  Future<Either<Failure, Unit>> save(List<Task> tasks) async {
+    try {
+      final models = tasks.map(TaskDto.fromEntity).toList();
+      await _local.save(models);
+      return const Right(unit);
+    } on DataException catch (error) {
+      return Left(ExceptionToFailureMapper.map(error));
+    }
+  }
 }

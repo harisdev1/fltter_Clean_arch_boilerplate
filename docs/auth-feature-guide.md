@@ -35,8 +35,9 @@ lib/features/auth/
 │   │   ├── verify_code_request_dto.dart      # serializes {challengeId, email, code}
 │   │   ├── auth_challenge_dto.dart           # parses challenge JSON and maps to entity
 │   │   └── auth_session_dto.dart             # parses access token for secure storage
+│   ├── network/auth_endpoints.dart           # named Auth API paths
 │   └── repositories/
-│       └── auth_repository_impl.dart         # orchestration, mapping, error conversion
+│       └── auth_repository_impl.dart         # explicit repository error handling
 ├── domain/
 │   ├── entities/auth_challenge.dart          # immutable business value
 │   ├── repositories/auth_repository.dart    # four typed operations
@@ -51,10 +52,10 @@ Shared dependencies live in [DioClient](../lib/core/network/dio_client.dart), [S
 
 ## Case 1 · Request a code
 
-1. [LoginPage](../lib/features/auth/presentation/pages/login_page.dart) reads the input and calls `AuthCubit.requestCode(email)`.
+1. [LoginPage](../lib/features/auth/presentation/pages/login_page.dart) supplies its validator and `AuthCubit.requestCode` callback to `_LoginView`. The view owns its form key and text controller. `FormState.validate()` blocks invalid submission and shows the error under the field.
 2. [AuthCubit](../lib/features/auth/presentation/cubit/auth_cubit.dart) enters `AuthRequesting`. [RequestCode](../lib/features/auth/domain/usecases/request_code.dart) trims and normalizes the email, validates it, and calls the repository contract. Invalid input returns `InvalidInputFailure` before any HTTP request.
 3. [AuthRepositoryImpl](../lib/features/auth/data/repositories/auth_repository_impl.dart) builds `RequestCodeRequestDto`. The remote data source selects the implementation from `AppConfig.demoMode`.
-4. In HTTP mode, [AuthRemoteDataSource](../lib/features/auth/data/datasources/auth_remote_data_source.dart) sends the request through `DioClient.request<AuthChallengeDto>`. It passes the DTO serializer and response decoder to the client. The DTO associates the response's challenge ID with the email from the original request.
+4. In HTTP mode, [AuthRemoteDataSource](../lib/features/auth/data/datasources/auth_remote_data_source.dart) sends the request through `DioClient.request<AuthChallengeDto>`. It uses the named path from [AuthEndpoints](../lib/features/auth/data/network/auth_endpoints.dart) and passes the DTO serializer and response decoder to the client. The DTO associates the response's challenge ID with the email from the original request.
 5. The repository maps the DTO to `AuthChallenge` and returns `Right(challenge)`. The Cubit emits `AuthCodeSent`, and the router redirects to `/verify`. On failure, the Cubit keeps the user on the appropriate form and preserves input context.
 
 **HTTP contract**
@@ -106,9 +107,17 @@ Both Auth endpoints pass `requiresAuth: false` so the auth interceptor skips bea
 | Successful HTTP status with missing or invalid fields | Response DTO decoder | `ServerFailure` | Treat the response as unusable and keep the form available |
 | Secure storage failure | Auth local data source | `CacheFailure` | Keep the current workflow available and show storage feedback |
 
-Interceptors and data boundaries normalize exceptions. The repository is the point where those exceptions become `Left(Failure)`. Use cases and the Cubit work with typed results. Use actionable app copy for errors, and keep raw exception details or server response strings inside diagnostic tooling.
+Interceptors and data boundaries normalize exceptions. Each repository operation has an explicit `on DataException` catch. It calls [ExceptionToFailureMapper](../lib/core/error/exception_to_failure_mapper.dart) and returns `Left(Failure)`. Use cases and the Cubit work with typed results. Use actionable app copy for errors, and keep raw exception details or server response strings inside diagnostic tooling.
 
 In the demo, resending replaces the prior challenge, verifying consumes it, and changing email returns to the login form. The Cubit gates repeat submissions while a request is in flight and checks its lifecycle after awaiting async work.
+
+## Add input rules at the right layer
+
+- [RegularExpressions](../lib/core/validation/regular_expressions.dart) holds whole-value patterns. [AppValidators](../lib/core/validation/app_validators.dart) applies them and returns an error message or `null`. Both the form and the relevant use case reuse those rules.
+- [AppInputFormatters](../lib/core/widgets/app_input_formatters.dart) controls how text is entered. The OTP widget accepts digits and limits the input to six characters. The use case still validates complete values supplied by any caller.
+- The public Page passes state, validators and callbacks to the private View. The View owns the form key and disposes its controller. For OTP, the page binds verify, resend and change-email callbacks while the private view renders the controls.
+
+See [Flutter form validation](https://docs.flutter.dev/cookbook/forms/validation) and [Flutter input formatter guidance](https://api.flutter.dev/flutter/services/FilteringTextInputFormatter-class.html).
 
 ## Apply the same pattern to another endpoint
 
@@ -116,7 +125,7 @@ For example, to add a `Profile` feature that reads `GET /profile`:
 
 1. Create `profile.dart` and `profile_repository.dart` in domain. Define the fields the UI uses and a `GetProfile` use case returning `Either<Failure, Profile>`.
 2. Put JSON field names, nullable field handling, and validation in `profile_dto.dart`. Map the DTO to `Profile` inside the repository, or via a DTO method called by the repository.
-3. Add `profile_remote_data_source.dart`, inject the existing Dio client, and give the datasource control over the endpoint and decoder. The shared auth interceptor supplies bearer authorization by default.
+3. Add a named `ProfileEndpoints` path and `profile_remote_data_source.dart`. Inject the existing Dio client and give the datasource control over the endpoint and decoder. The shared auth interceptor supplies bearer authorization by default.
 4. Add a local data source if the feature needs persistence. Let the repository coordinate reads, writes, and any cache policy. Keep transport details in the remote data source.
 5. Bind `ProfileRepositoryImpl` with Injectable and construct `GetProfile` in the DI use-case module. Convert data exceptions to failures in the implementation.
 6. Add `profile_cubit.dart` with sealed loading, ready and failure states, then render those states in `profile_page.dart`. Add a GoRouter route and a provider for the Cubit.

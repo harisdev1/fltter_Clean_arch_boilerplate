@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 class AppTextField extends StatelessWidget {
   const AppTextField({
@@ -8,6 +9,9 @@ class AppTextField extends StatelessWidget {
     this.onSubmitted,
     this.controller,
     this.keyboardType,
+    this.validator,
+    this.inputFormatters,
+    this.autofillHints,
     this.enabled = true,
     this.maxLength,
     this.autofocus = false,
@@ -19,6 +23,9 @@ class AppTextField extends StatelessWidget {
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
   final TextInputType? keyboardType;
+  final FormFieldValidator<String>? validator;
+  final List<TextInputFormatter>? inputFormatters;
+  final Iterable<String>? autofillHints;
   final bool enabled;
   final int? maxLength;
   final bool autofocus;
@@ -30,6 +37,9 @@ class AppTextField extends StatelessWidget {
     onChanged: onChanged,
     onFieldSubmitted: onSubmitted,
     keyboardType: keyboardType,
+    validator: validator,
+    inputFormatters: inputFormatters,
+    autofillHints: autofillHints,
     enabled: enabled,
     maxLength: maxLength,
     autofocus: autofocus,

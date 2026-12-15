@@ -200,6 +200,29 @@ void main() {
       expect(requests, isEmpty);
     },
   );
+
+  test(
+    'domain validation rejects invalid inputs before any network request',
+    () async {
+      respondWith((_) => throw StateError('Invalid input reached the API'));
+      const challenge = AuthChallenge(
+        id: 'challenge-1',
+        email: 'person@example.com',
+      );
+
+      expect(
+        await RequestCode(repository)('person..name@example.com'),
+        const Left<Failure, AuthChallenge>(
+          InvalidInputFailure('Enter a valid email address.'),
+        ),
+      );
+      expect(
+        await VerifyCode(repository)(challenge, '12345a'),
+        isA<Left<Failure, Unit>>(),
+      );
+      expect(requests, isEmpty);
+    },
+  );
 }
 
 ResponseBody _json(int status, Map<String, Object?> json) =>

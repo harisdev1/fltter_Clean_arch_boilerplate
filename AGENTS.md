@@ -23,6 +23,7 @@ Use `lower_snake_case` for files and folders, `UpperCamelCase` for types, and `l
 | Response DTO | `data/models/` | `auth_session_dto.dart` → `AuthSessionDto` |
 | Local or remote data source | `data/datasources/` | `auth_local_data_source.dart` → `AuthLocalDataSource` |
 | Repository implementation | `data/repositories/` | `auth_repository_impl.dart` → `AuthRepositoryImpl` |
+| Endpoint paths | `data/network/` | `auth_endpoints.dart` → `AuthEndpoints` |
 | Cubit and sealed state | `presentation/cubit/` | `auth_cubit.dart`, `auth_state.dart` |
 | Bloc, event, and state | `presentation/bloc/` | `<flow>_bloc.dart`, `<flow>_event.dart`, `<flow>_state.dart` |
 | Page and feature widget | `presentation/pages/`, `presentation/widgets/` | `otp_page.dart`, `auth_layout.dart` |
@@ -33,10 +34,10 @@ Mirror the feature under `test/features/` for focused tests and name tests `<sub
 
 ### Add an HTTP operation
 
-1. Check the method, path, auth requirements, request body, success payload, and error statuses.
+1. Check the method, path, auth requirements, request body, success payload, and error statuses. Put named paths in the feature's endpoint class.
 2. Define the domain operation and result first. Add request and response DTOs and validate types and required fields explicitly. Use `AuthRemoteDataSource` as the endpoint example.
 3. Reuse the shared `DioClient` and its interceptors. A datasource can pass `mapStatusError` to classify a status that is meaningful only for one endpoint. Auth verification owns its interpretation of HTTP 422.
-4. In the repository, map the DTO to an entity and convert exceptions to `Either<Failure, T>`. Keep expected failures explicit and use stable app-facing copy.
+4. In the repository, use an explicit `try` around the operation. Return `Right` after success. Catch `DataException` and return `Left(ExceptionToFailureMapper.map(error))`. Map DTOs to entities at this boundary.
 5. Test request shape, decoding, and relevant error statuses with a stub HTTP adapter. Verify the normal screen flow when behavior changes.
 
 ### Add a screen or change a flow
@@ -44,6 +45,8 @@ Mirror the feature under `test/features/` for focused tests and name tests `<sub
 - Start with Cubit. Choose Bloc when you need event transformers or multi-event orchestration, and leave a brief code comment explaining the choice.
 - Use sealed Dart states with Equatable props and exhaustive state rendering. Put business rules in use cases and handle screen side effects through listeners or established router redirects.
 - Guard duplicate submissions while async work is in flight. Check `isClosed` before async emissions. Keep valid data and user input available after failed writes or requests.
+- The public Page reads its scoped Cubit or Bloc and passes values, validators, and callbacks to a private View. The View owns form keys, controllers, focus, and layout. Follow `LoginPage` and `_LoginView`.
+- Put complete-input patterns in `RegularExpressions` and field callbacks in `AppValidators`. Pass validators and `AppInputFormatters` into shared input widgets from the screen. Keep validation in use cases as well so callers outside the widget tree follow the same rules.
 - Provide Cubits and Blocs through their widget scope. Keep async loading, success, empty states, and recoverable failures reachable. Use shared widgets, theme tokens, ScreenUtil patterns, and `AppStrings`.
 - Define route paths and names in `lib/core/router/routes.dart`, register them in `app_router.dart`, and preserve typed extras, auth redirects, and the root navigator key.
 

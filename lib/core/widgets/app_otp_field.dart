@@ -1,30 +1,27 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:pin_code_fields/pin_code_fields.dart';
 
 import '../app_strings.dart';
+import '../validation/app_validators.dart';
+import 'app_input_formatters.dart';
 
 class AppOtpField extends StatelessWidget {
-  const AppOtpField({
-    required this.onCompleted,
-    this.enabled = true,
-    super.key,
-  });
-  final ValueChanged<String> onCompleted;
+  const AppOtpField({this.onCompleted, this.enabled = true, super.key});
+  final ValueChanged<String>? onCompleted;
   final bool enabled;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return PinInput(
-      length: 6,
+      length: AppValidators.otpLength,
       enabled: enabled,
       autoFocus: false,
       enableHapticFeedback: false,
       enableAutofill: true,
       autofillHints: const [AutofillHints.oneTimeCode],
-      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+      inputFormatters: AppInputFormatters.otp,
       semanticLabel: AppStrings.otpSemantics,
       onCompleted: onCompleted,
       builder: (context, cells) => Row(

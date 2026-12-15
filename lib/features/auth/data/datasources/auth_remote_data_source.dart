@@ -7,14 +7,12 @@ import '../models/auth_challenge_dto.dart';
 import '../models/auth_session_dto.dart';
 import '../models/request_code_request_dto.dart';
 import '../models/verify_code_request_dto.dart';
+import '../network/auth_endpoints.dart';
 import 'demo_auth_data_source.dart';
 
 @lazySingleton
 class AuthRemoteDataSource {
   AuthRemoteDataSource(this._client, this._demo, this._config);
-
-  static const _challengePath = '/auth/challenge';
-  static const _verifyPath = '/auth/verify';
 
   final DioClient _client;
   final DemoAuthDataSource _demo;
@@ -24,7 +22,7 @@ class AuthRemoteDataSource {
     if (_config.demoMode) return _demo.requestCode(request);
     return _client.request(
       method: HttpMethod.post,
-      path: _challengePath,
+      path: AuthEndpoints.requestCode,
       body: request.toJson(),
       requiresAuth: false,
       decode: (json) => AuthChallengeDto.fromJson(json, email: request.email),
@@ -35,7 +33,7 @@ class AuthRemoteDataSource {
     if (_config.demoMode) return _demo.verifyCode(request);
     return _client.request(
       method: HttpMethod.post,
-      path: _verifyPath,
+      path: AuthEndpoints.verifyCode,
       body: request.toJson(),
       requiresAuth: false,
       decode: AuthSessionDto.fromJson,

@@ -24,6 +24,11 @@ void main() {
     await tester.pumpWidget(const TasklineApp());
     await tester.pumpAndSettle();
     expect(find.text('Sign in'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField), 'not-an-email');
+    await tester.tap(find.text('Continue with email'));
+    await tester.pumpAndSettle();
+    expect(find.text('Enter a valid email address.'), findsOneWidget);
+    expect(find.text('Verify your email'), findsNothing);
     await tester.enterText(find.byType(TextFormField), 'demo@example.com');
     await tester.tap(find.text('Continue with email'));
     await tester.pumpAndSettle();
@@ -65,7 +70,7 @@ void main() {
     await tester.enterText(find.byType(TextFormField), 'demo@example.com');
     await tester.tap(find.text('Continue with email'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(EditableText), '123456');
+    await tester.enterText(find.byType(EditableText), '12a34b56');
     await tester.pumpAndSettle();
     expect(find.text('My tasks'), findsOneWidget);
 
